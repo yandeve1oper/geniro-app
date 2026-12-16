@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { MenuItemConstructorOptions } from 'electron';
+import { BrowserWindow, type MenuItemConstructorOptions } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { IPC } from '../shared/contracts';
@@ -33,7 +33,11 @@ vi.mock('electron', () => ({
     },
     setApplicationMenu: () => undefined,
   },
-  BrowserWindow: { getFocusedWindow: () => mocks.focused },
+  BrowserWindow: class {
+    static getFocusedWindow() {
+      return mocks.focused;
+    }
+  },
   shell: {
     openExternal: (url: string) => {
       mocks.opened.push(url);
@@ -360,6 +364,58 @@ describe('applicationMenuTemplate', () => {
     row?.click?.(null as never, undefined, null as never);
 
     expect(sent).toEqual([[IPC.onMenuCommand, command]]);
+  });
+
+  describe('Reload and Force Reload when no page is focused', () => {
+    const press = (
+      role: 'reload' | 'forceReload',
+      window: BrowserWindow | undefined,
+    ) => {
+      const click = viewSubmenu().find((item) => item.role === role)?.click;
+      if (!click) {
+        throw new Error(
+          `the ${role} row does nothing when its role cannot run`,
+        );
+      }
+      click(null as never, window, null as never);
+    };
+    const windowDouble = (crashed: boolean) => {
+      const calls: string[] = [];
+      const window = Object.assign(Object.create(BrowserWindow.prototype), {
+        webContents: {
+          isCrashed: () => crashed,
+          reload: () => calls.push('reload'),
+          reloadIgnoringCache: () => calls.push('reloadIgnoringCache'),
+        },
+      }) as BrowserWindow;
+      return { window, calls };
+    };
+
+    it.each([
+      ['reload', 'reload'],
+      ['forceReload', 'reloadIgnoringCache'],
+    ] as const)(
+      'brings back a window left blank by its dead page on %s',
+      (role, reloaded) => {
+        const { window, calls } = windowDouble(true);
+
+        press(role, window);
+
+        expect(calls).toEqual([reloaded]);
+      },
+    );
+
+    it('keeps what a live window holds', () => {
+      const { window, calls } = windowDouble(false);
+
+      press('reload', window);
+
+      expect(calls).toEqual([]);
+    });
+
+    it('does not throw with every window closed', () => {
+      expect(() => press('reload', undefined)).not.toThrow();
+    });
   });
 });
 

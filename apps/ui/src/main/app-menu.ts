@@ -1,5 +1,6 @@
 import {
   app,
+  type BaseWindow,
   BrowserWindow,
   dialog,
   Menu,
@@ -123,8 +124,14 @@ export function applicationMenuTemplate({
     {
       label: 'View',
       submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
+        {
+          role: 'reload',
+          click: (_item, window) => reloadWithoutRenderer(window, false),
+        },
+        {
+          role: 'forceReload',
+          click: (_item, window) => reloadWithoutRenderer(window, true),
+        },
         // Beside the two Reloads because it is the same act one layer down:
         // Reload throws away what the WINDOW holds, this throws away what the
         // DAEMON holds about the CLIs — their models, the settings each model
@@ -211,6 +218,20 @@ export function showInMainWindow(
   created?.webContents.once('did-finish-load', () =>
     created.webContents.send(channel),
   );
+}
+
+function reloadWithoutRenderer(
+  window: BaseWindow | undefined,
+  ignoreCache: boolean,
+): void {
+  if (!(window instanceof BrowserWindow) || !window.webContents.isCrashed()) {
+    return;
+  }
+  if (ignoreCache) {
+    window.webContents.reloadIgnoringCache();
+  } else {
+    window.webContents.reload();
+  }
 }
 
 function commandItem(
