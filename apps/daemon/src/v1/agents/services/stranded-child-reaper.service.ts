@@ -150,15 +150,15 @@ export class StrandedChildReaper {
     if (journal === null) {
       clearChildJournal(this.journalPath);
     }
+    const release = journal?.carryCommandGroups(left);
     for (const entry of left) {
       const runId = entry.runId ?? 'untagged';
-      const release = journal?.carryCommandGroups(entry);
       this.logger.log(
         `stopping what ${entry.groups.length} command group(s) of run ${runId}'s agent (pid ${entry.cliPid}) left running at a previous daemon launch`,
       );
       void this.stopLeftGroups(runId, entry.groups).then((stopped) => {
         if (stopped !== null) {
-          release?.();
+          release?.(entry);
         }
       });
     }

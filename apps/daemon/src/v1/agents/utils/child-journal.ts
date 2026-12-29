@@ -186,10 +186,12 @@ export class ChildJournal {
     }
   }
 
-  carryCommandGroups(entry: JournaledCommandGroups): () => void {
-    this.carried.push(entry);
+  carryCommandGroups(
+    entries: readonly JournaledCommandGroups[],
+  ): (entry: JournaledCommandGroups) => void {
+    this.carried.push(...entries);
     this.flush();
-    return () => {
+    return (entry) => {
       const at = this.carried.indexOf(entry);
       if (at !== -1) {
         this.carried.splice(at, 1);

@@ -157,7 +157,7 @@ describe('ChildJournal carried command groups', () => {
 
   it('keeps an earlier launch’s entry beside a CLI of this launch that reuses its pid', () => {
     const journal = new ChildJournal(path);
-    const release = journal.carryCommandGroups(earlier);
+    const release = journal.carryCommandGroups([earlier]);
     const own = { pgid: 400, members: [{ pid: 401, startedAt: 1 }] };
 
     journal.recordCommandGroups(30, 'run-b', [own]);
@@ -169,7 +169,7 @@ describe('ChildJournal carried command groups', () => {
     journal.forgetCommandGroups(30);
     expect(readRaw().commandGroups).toEqual([earlier]);
 
-    release();
+    release(earlier);
     expect(readRaw().commandGroups).toEqual([]);
   });
 });
